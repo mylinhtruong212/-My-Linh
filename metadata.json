@@ -1,0 +1,6 @@
+{
+  "name": "HánNgữ Master",
+  "description": "Ứng dụng học, ôn tập và kiểm tra từ vựng cùng giao tiếp tiếng Trung chuẩn HSK 1 đến HSK 4.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
