@@ -9,7 +9,11 @@ const SEED_KEYS = [
   'hanngu_show_pinyin_v1',
 ] as const;
 
-export async function downloadStandaloneHtml(): Promise<{ ok: boolean; error?: string }> {
+export async function buildStandaloneHtml(): Promise<{
+  ok: boolean;
+  html?: string;
+  error?: string;
+}> {
   try {
     let html = '';
 
@@ -69,7 +73,24 @@ export async function downloadStandaloneHtml(): Promise<{ ok: boolean; error?: s
       }
     }
 
-    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    return { ok: true, html };
+  } catch {
+    return { ok: false, error: 'Có lỗi khi xuất file HTML.' };
+  }
+}
+
+export async function downloadStandaloneHtml(): Promise<{
+  ok: boolean;
+  html?: string;
+  error?: string;
+}> {
+  const built = await buildStandaloneHtml();
+  if (!built.ok || !built.html) {
+    return built;
+  }
+
+  try {
+    const blob = new Blob([built.html], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -77,10 +98,9 @@ export async function downloadStandaloneHtml(): Promise<{ ok: boolean; error?: s
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-
-    return { ok: true };
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    return built;
   } catch {
-    return { ok: false, error: 'Có lỗi khi xuất file HTML.' };
+    return built;
   }
 }
