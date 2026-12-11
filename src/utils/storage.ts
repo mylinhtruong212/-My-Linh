@@ -3,6 +3,8 @@ import { MasteryStatus, SentenceItem, VocabItem } from '../types';
 const KEYS = {
   CUSTOM_VOCAB: 'hanngu_custom_vocab_v1',
   CUSTOM_SENTENCES: 'hanngu_custom_sentences_v1',
+  EDITED_VOCAB: 'hanngu_edited_vocab_v1',
+  EDITED_SENTENCES: 'hanngu_edited_sentences_v1',
   DELETED_IDS: 'hanngu_deleted_ids_v1',
   MASTERY: 'hanngu_mastery_v1',
   STATS: 'hanngu_stats_v1',
@@ -58,6 +60,30 @@ export function saveCustomSentences(items: SentenceItem[]): void {
     localStorage.setItem(KEYS.CUSTOM_SENTENCES, JSON.stringify(items));
   } catch {
     // ignore quota errors
+  }
+}
+
+export function loadEditedVocab(): Record<string, VocabItem> {
+  return safeParse<Record<string, VocabItem>>(KEYS.EDITED_VOCAB, {});
+}
+
+export function saveEditedVocab(map: Record<string, VocabItem>): void {
+  try {
+    localStorage.setItem(KEYS.EDITED_VOCAB, JSON.stringify(map));
+  } catch {
+    // ignore
+  }
+}
+
+export function loadEditedSentences(): Record<string, SentenceItem> {
+  return safeParse<Record<string, SentenceItem>>(KEYS.EDITED_SENTENCES, {});
+}
+
+export function saveEditedSentences(map: Record<string, SentenceItem>): void {
+  try {
+    localStorage.setItem(KEYS.EDITED_SENTENCES, JSON.stringify(map));
+  } catch {
+    // ignore
   }
 }
 

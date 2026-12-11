@@ -3,6 +3,7 @@ import {
   BookOpen,
   ClipboardCheck,
   Database,
+  Download,
   Headphones,
   Keyboard,
   Layers,
@@ -27,16 +28,21 @@ import {
   SentenceItem,
   VocabItem,
 } from './types';
+import { downloadStandaloneHtml } from './utils/exportHtml';
 import {
   loadCustomSentences,
   loadCustomVocab,
   loadDeletedIds,
+  loadEditedSentences,
+  loadEditedVocab,
   loadMastery,
   loadShowPinyin,
   loadStats,
   saveCustomSentences,
   saveCustomVocab,
   saveDeletedIds,
+  saveEditedSentences,
+  saveEditedVocab,
   saveMastery,
   saveShowPinyin,
   saveStats,
@@ -77,11 +83,18 @@ export default function App() {
   const [customSentences, setCustomSentences] = useState<SentenceItem[]>(() =>
     loadCustomSentences()
   );
+  const [editedVocab, setEditedVocab] = useState<Record<string, VocabItem>>(() =>
+    loadEditedVocab()
+  );
+  const [editedSentences, setEditedSentences] = useState<Record<string, SentenceItem>>(
+    () => loadEditedSentences()
+  );
   const [deletedIds, setDeletedIds] = useState<string[]>(() => loadDeletedIds());
   const [masteryMap, setMasteryMap] = useState<Record<string, MasteryStatus>>(() =>
     loadMastery()
   );
   const [stats, setStats] = useState<UserStats>(() => loadStats());
+  const [isExportingHtml, setIsExportingHtml] = useState(false);
 
   // Persist changes to LocalStorage
   useEffect(() => {
@@ -95,6 +108,14 @@ export default function App() {
   useEffect(() => {
     saveCustomSentences(customSentences);
   }, [customSentences]);
+
+  useEffect(() => {
+    saveEditedVocab(editedVocab);
+  }, [editedVocab]);
+
+  useEffect(() => {
+    saveEditedSentences(editedSentences);
+  }, [editedSentences]);
 
   useEffect(() => {
     saveDeletedIds(deletedIds);
@@ -111,14 +132,18 @@ export default function App() {
   const deletedSet = useMemo(() => new Set(deletedIds), [deletedIds]);
 
   const allVocab = useMemo(() => {
-    const builtIn = DEFAULT_VOCAB.filter((v) => !deletedSet.has(v.id));
+    const builtIn = DEFAULT_VOCAB.filter((v) => !deletedSet.has(v.id)).map(
+      (v) => editedVocab[v.id] ?? v
+    );
     return [...customVocab, ...builtIn];
-  }, [customVocab, deletedSet]);
+  }, [customVocab, editedVocab, deletedSet]);
 
   const allSentences = useMemo(() => {
-    const builtIn = DEFAULT_SENTENCES.filter((s) => !deletedSet.has(s.id));
+    const builtIn = DEFAULT_SENTENCES.filter((s) => !deletedSet.has(s.id)).map(
+      (s) => editedSentences[s.id] ?? s
+    );
     return [...customSentences, ...builtIn];
-  }, [customSentences, deletedSet]);
+  }, [customSentences, editedSentences, deletedSet]);
 
   const filteredVocab = useMemo(
     () =>
@@ -185,6 +210,30 @@ export default function App() {
     setCustomSentences((prev) => [...mapped, ...prev]);
   }, []);
 
+  const handleEditVocab = useCallback(
+    (updated: VocabItem) => {
+      if (customVocab.some((v) => v.id === updated.id)) {
+        setCustomVocab((prev) => prev.map((v) => (v.id === updated.id ? updated : v)));
+      } else {
+        setEditedVocab((prev) => ({ ...prev, [updated.id]: updated }));
+      }
+    },
+    [customVocab]
+  );
+
+  const handleEditSentence = useCallback(
+    (updated: SentenceItem) => {
+      if (customSentences.some((s) => s.id === updated.id)) {
+        setCustomSentences((prev) =>
+          prev.map((s) => (s.id === updated.id ? updated : s))
+        );
+      } else {
+        setEditedSentences((prev) => ({ ...prev, [updated.id]: updated }));
+      }
+    },
+    [customSentences]
+  );
+
   const handleDeleteVocab = useCallback(
     (id: string) => {
       if (customVocab.some((v) => v.id === id)) {
@@ -209,6 +258,12 @@ export default function App() {
 
   const handleRestoreDefaults = useCallback(() => {
     setDeletedIds([]);
+  }, []);
+
+  const handleExportHtml = useCallback(async () => {
+    setIsExportingHtml(true);
+    await downloadStandaloneHtml();
+    setIsExportingHtml(false);
   }, []);
 
   return (
@@ -264,9 +319,20 @@ export default function App() {
             <strong className="text-slate-800">{filteredSentences.length}</strong> câu dài
             hội thoại
           </div>
-          <div>
-            Kỷ lục chuỗi đúng:{' '}
-            <strong className="text-slate-800 tabular-nums">{stats.bestStreak}</strong>
+          <div className="flex items-center gap-4">
+            <span>
+              Kỷ lục chuỗi đúng:{' '}
+              <strong className="text-slate-800 tabular-nums">{stats.bestStreak}</strong>
+            </span>
+            <button
+              type="button"
+              disabled={isExportingHtml}
+              onClick={handleExportHtml}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-100 transition-colors cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5 text-red-700" />
+              <span>{isExportingHtml ? 'Đang xuất...' : 'Xuất 1 file HTML'}</span>
+            </button>
           </div>
         </div>
 
@@ -343,9 +409,13 @@ export default function App() {
             onAddSentence={handleAddSentence}
             onBulkAddVocab={handleBulkAddVocab}
             onBulkAddSentences={handleBulkAddSentences}
+            onEditVocab={handleEditVocab}
+            onEditSentence={handleEditSentence}
             onDeleteVocab={handleDeleteVocab}
             onDeleteSentence={handleDeleteSentence}
             onRestoreDefaults={handleRestoreDefaults}
+            onExportHtml={handleExportHtml}
+            isExportingHtml={isExportingHtml}
           />
         )}
       </main>
